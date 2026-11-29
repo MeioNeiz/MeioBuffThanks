@@ -1,5 +1,10 @@
 # Meio Buff Thanks
 
+## 1.2.3
+
+- Strangers who buff you are now thanked, even ones you never targeted or moused over
+- A buff recast on you before the old one ran out is thanked too
+
 ## 1.2.2
 
 - {spell} in your thanks now says the spell the way players type it: "Thanks for the Fort",

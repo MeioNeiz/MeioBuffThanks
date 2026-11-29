@@ -24,8 +24,7 @@ filled in, the spell the way players type it (Fort, Int, Kings).
 - Skips short buffs, heals and your own group (each can be changed)
 - Your own lines for each of your characters, or one shared list
 - The /thank emote as well, or instead
-- Only players the game can name: in your group, targeted, under the mouse or with a
-  nameplate showing
+- Strangers too: no need to target them or see their nameplate
 
 Settings: Esc > Options > AddOns > MeioBuffThanks, or `/buffthanks`.
 

@@ -1,10 +1,10 @@
 -- MeioBuffThanks: another player's long buff on you (Fortitude, Mark of the Wild, Kings...) gets
 -- a whisper and/or a /thank emote, with a random line from MeioBuffThanksDB.messages.
 --
--- No combat log on Forever, so the caster comes from the aura's sourceUnit, which is only
--- set when the caster has a unit token (group, target, mouseover, a shown nameplate): a
--- stranger with none can't be named, so gets nothing. Aura fields can be secret in combat:
--- skipped then. No SAY: outside instances it needs a key press on modern clients.
+-- No combat log on Forever: the caster comes from C_UnitAuras.GetAuraCasterGUID (Forever
+-- only), which names strangers too. sourceUnit is the fallback, but it's only set when the
+-- caster has a unit token (group, target, mouseover, a shown nameplate). Aura fields can be
+-- secret in combat: skipped then. No SAY: outside instances it needs a key press.
 
 local ADDON, ns = ...
 local issecret = issecretvalue or function() return false end
@@ -42,25 +42,66 @@ local function Ask(fn, ...)
     if ok and Readable(v) then return v end
 end
 
-local function Names(unit)
-    local ok, name, realm = pcall(UnitName, unit)
-    if not ok or name == nil or not canaccessvalue(name) then return end
+-- whisper address (Name-Realm when from another realm) and the name to put in the line
+local function Names(ok, name, realm)
+    if not ok or not Readable(name) or type(name) ~= "string" then return end
     if name == "" or name == UNKNOWNOBJECT then return end
-    if realm ~= nil and canaccessvalue(realm) and realm ~= "" then
+    if Readable(realm) and type(realm) == "string" and realm ~= "" then
         return name .. "-" .. realm, name
     end
     return name, name
 end
 
-local function Caster(a)
-    if not Readable(a) or type(a) ~= "table" or not Readable(a.isHelpful) or not a.isHelpful then return end
-    local d = a.duration
-    if not Readable(d) or type(d) ~= "number" or d < db.minMinutes * 60 then return end
+-- a group member whose GUID can't be read counts as one: never whisper the group by mistake
+local function InGroup(guid)
+    if not IsInGroup() then return false end
+    local raid = IsInRaid()
+    for i = 1, GetNumGroupMembers() do
+        local unit = raid and "raid" .. i or "party" .. i
+        local ok, g = pcall(UnitGUID, unit)
+        if not ok or (g ~= nil and not Readable(g)) or g == guid then return true end
+    end
+    return false
+end
+
+local function CasterByGUID(a)
+    local get = C_UnitAuras and C_UnitAuras.GetAuraCasterGUID
+    if not get or not UnitNameFromGUID or not Readable(a.auraInstanceID) then return end
+    local guid = Ask(get, "player", a.auraInstanceID)
+    if type(guid) ~= "string" or not guid:match("^Player%-") then return end
+    if guid == Ask(UnitGUID, "player") then return end
+    if not db.group and InGroup(guid) then return end
+    return Names(pcall(UnitNameFromGUID, guid))
+end
+
+local function CasterByUnit(a)
     local unit = a.sourceUnit
     if not Readable(unit) or type(unit) ~= "string" then return end
     if not Ask(UnitIsPlayer, unit) or Ask(UnitIsUnit, unit, "player") ~= false then return end
     if not db.group and (Ask(UnitInParty, unit) or Ask(UnitInRaid, unit)) then return end
-    return unit
+    return Names(pcall(UnitName, unit))
+end
+
+-- whisper address and short name of the player behind a long helpful buff, else nil
+local function Caster(a)
+    if not Readable(a) or type(a) ~= "table" or not Readable(a.isHelpful) or not a.isHelpful then return end
+    local d = a.duration
+    if not Readable(d) or type(d) ~= "number" or d < db.minMinutes * 60 then return end
+    local full, short = CasterByGUID(a)
+    if full then return full, short end
+    return CasterByUnit(a)
+end
+
+-- an update is a rebuff only if the aura was (re)applied just now; updates also fire for
+-- stacks and other changes
+local function Refreshed(id)
+    local get = C_UnitAuras and C_UnitAuras.GetAuraDataByAuraInstanceID
+    if not get or not Readable(id) then return end
+    local a = Ask(get, "player", id)
+    if not a or type(a) ~= "table" then return end
+    local d, e = a.duration, a.expirationTime
+    if not Readable(d) or not Readable(e) or type(d) ~= "number" or type(e) ~= "number" then return end
+    if d > 0 and math.abs(GetTime() - (e - d)) <= 1.5 then return a end
 end
 
 -- {spell} as players type it: "Thanks for the Fort". English names; others stay whole.
@@ -141,14 +182,9 @@ local function Flush(full)
     if db.emote then C_ChatInfo.PerformEmote("THANK", full) end
 end
 
-local function OnAura(info)
-    if not db.enabled or not Readable(info) or type(info) ~= "table" then return end
-    local full, added = info.isFullUpdate, info.addedAuras
-    if issecret(full) or not canaccess(full) or full or not Readable(added) then return end
-    for _, a in ipairs(added) do
-        local unit = Caster(a)
-        local full, short
-        if unit then full, short = Names(unit) end
+local function Thank(auras)
+    for _, a in ipairs(auras) do
+        local full, short = Caster(a)
         if full and not OnCooldown(full) then
             local spell = Readable(a.name) and ns.Short(a.name) or "buff"
             local p = pending[full]
@@ -160,6 +196,18 @@ local function OnAura(info)
             end
             if not tContains(p.spells, spell) then table.insert(p.spells, spell) end
         end
+    end
+end
+
+local function OnAura(info)
+    if not db.enabled or not Readable(info) or type(info) ~= "table" then return end
+    local full, added, updated = info.isFullUpdate, info.addedAuras, info.updatedAuraInstanceIDs
+    if issecret(full) or not canaccess(full) or full then return end
+    if Readable(added) and type(added) == "table" then Thank(added) end
+    if Readable(updated) and type(updated) == "table" then
+        local refreshed = {}
+        for _, id in ipairs(updated) do refreshed[#refreshed + 1] = Refreshed(id) end
+        Thank(refreshed)
     end
 end
 
