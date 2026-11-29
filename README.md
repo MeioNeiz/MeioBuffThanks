@@ -3,7 +3,8 @@
 A stranger buffs you and is gone before you can type: Meio Buff Thanks whispers one of your
 own thank-you lines.
 
-For WoW Forever.
+For WoW Forever. Does one job: thanks players who buff you. Replaces the thanks in Manners and
+TFTB (turn theirs off).
 
 ![Three players buff you: before, just the buffs; with Meio Buff Thanks, each gets one
 whisper, "Thanks for the Power Word: Fortitude and Divine Spirit, Ancuta.", "Cheers for the
@@ -26,7 +27,7 @@ filled in, the spell the way players type it (Fort, Int, Kings).
 - The /thank emote as well, or instead
 - Strangers too: no need to target them or see their nameplate
 
-Settings: Esc > Options > AddOns > MeioBuffThanks, or `/buffthanks`.
+Settings: Esc > Options > AddOns > MeioBuffThanks, or `/buffthanks`. New extras start off.
 
 - `/buffthanks on|off`: switch it all on or off
 - `/buffthanks whisper on|off`, `emote on|off`, `group on|off`
