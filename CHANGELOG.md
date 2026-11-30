@@ -1,5 +1,10 @@
 # Meio Buff Thanks
 
+## 1.2.4
+
+- Non-English clients: the thank-you now says the short buff name ("Fort", "Kings") instead of
+  the whole spell name
+
 ## 1.2.3
 
 - Strangers who buff you are now thanked, even ones you never targeted or moused over

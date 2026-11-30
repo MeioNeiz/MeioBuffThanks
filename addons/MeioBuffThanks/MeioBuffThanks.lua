@@ -104,21 +104,30 @@ local function Refreshed(id)
     if d > 0 and math.abs(GetTime() - (e - d)) <= 1.5 then return a end
 end
 
--- {spell} as players type it: "Thanks for the Fort". English names; others stay whole.
-local SHORT = {
-    ["Power Word: Fortitude"] = "Fort", ["Prayer of Fortitude"] = "Fort",
-    ["Divine Spirit"] = "Spirit", ["Prayer of Spirit"] = "Spirit",
-    ["Shadow Protection"] = "Shadow Prot", ["Prayer of Shadow Protection"] = "Shadow Prot",
-    ["Arcane Intellect"] = "Int", ["Arcane Brilliance"] = "Int",
-    ["Mark of the Wild"] = "Mark", ["Gift of the Wild"] = "Mark",
-    ["Amplify Magic"] = "Amplify", ["Dampen Magic"] = "Dampen",
-    Salvation = "Salv",
+-- {spell} as players type it: "Thanks for the Fort". Keyed by the client's own names for
+-- these spells (ranks share a name), so it works in every language
+local SHORT_IDS = {
+    Fort = { 1243, 21562 }, Spirit = { 14752, 27681 }, ["Shadow Prot"] = { 976, 27683 },
+    Int = { 1459, 23028 }, Mark = { 1126, 21849 }, Amplify = { 1008 }, Dampen = { 604 },
+    Might = { 19740, 25782 }, Wisdom = { 19742, 25894 }, Kings = { 20217, 25898 },
+    Salv = { 1038, 25895 }, Light = { 19977, 25890 }, Sanctuary = { 20911, 25899 },
 }
+local SHORT
 function ns.Short(spell)
+    if not SHORT then
+        SHORT = {}
+        for short, ids in pairs(SHORT_IDS) do
+            for _, id in ipairs(ids) do
+                local name = C_Spell.GetSpellName(id)
+                if name then SHORT[name] = short end
+            end
+        end
+    end
     if SHORT[spell] then return SHORT[spell] end
     local blessing = spell:match("^Greater Blessing of (.+)$")
         or spell:match("^Blessing of (.+)$")
-    return blessing and (SHORT[blessing] or blessing) or spell
+    if blessing == "Salvation" then return "Salv" end
+    return blessing or spell
 end
 
 local function Join(list)
@@ -259,7 +268,8 @@ end
 function ns.Test(lines)
     local line = ns.PickLine(lines)
     if not line then Say("no messages yet: /buffthanks messages") return end
-    Say("would whisper: " .. ns.Fill(line, "Ancuta", ns.Short("Power Word: Fortitude")))
+    local fort = ns.Short(C_Spell.GetSpellName(1243) or "Power Word: Fortitude")
+    Say("would whisper: " .. ns.Fill(line, "Ancuta", fort))
 end
 
 SLASH_MEIOBUFFTHANKS1 = "/buffthanks"
