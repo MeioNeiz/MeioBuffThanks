@@ -4,7 +4,8 @@
 -- No combat log on Forever: the caster comes from C_UnitAuras.GetAuraCasterGUID (Forever
 -- only), which names strangers too. sourceUnit is the fallback, but it's only set when the
 -- caster has a unit token (group, target, mouseover, a shown nameplate). Aura fields can be
--- secret in combat: skipped then. No SAY: outside instances it needs a key press.
+-- secret in combat: those buffs are thanked after the fight instead, from a scan of buffs
+-- applied since it started. No SAY: outside instances it needs a key press.
 
 local ADDON, ns = ...
 local issecret = issecretvalue or function() return false end
@@ -25,7 +26,7 @@ ns.DEFAULT_MESSAGES = {
 }
 
 local DEFAULTS = { enabled = true, whisper = true, emote = false, group = false,
-    minMinutes = 5, cooldown = 15 }
+    later = false, minMinutes = 5, cooldown = 15 }
 
 local db
 local pending = {}
@@ -208,16 +209,71 @@ local function Thank(auras)
     end
 end
 
+-- set while in a fight; seen: [auraInstanceID] = expirationTime of buffs whose caster could be
+-- read in it, thanked or left out then, so the scan after it skips them
+local fightStart
+local seen = {}
+
+local function Expires(a)
+    return canaccess(a.expirationTime) and tonumber(a.expirationTime) or 0
+end
+
+local function MarkSeen(auras)
+    if not fightStart then return end
+    local get = C_UnitAuras and C_UnitAuras.GetAuraCasterGUID
+    for _, a in ipairs(auras) do
+        if Readable(a) and type(a) == "table" and Readable(a.auraInstanceID)
+            and (Readable(a.sourceUnit) or get and Ask(get, "player", a.auraInstanceID)) then
+            seen[a.auraInstanceID] = Expires(a)
+        end
+    end
+end
+
 local function OnAura(info)
+    -- switched off in a fight: buffs so far stay unthanked when it is switched on again
+    if fightStart and not (db.enabled and db.later) then fightStart = GetTime() + 1.5 end
     if not db.enabled or not Readable(info) or type(info) ~= "table" then return end
     local full, added, updated = info.isFullUpdate, info.addedAuras, info.updatedAuraInstanceIDs
     if issecret(full) or not canaccess(full) or full then return end
-    if Readable(added) and type(added) == "table" then Thank(added) end
+    if Readable(added) and type(added) == "table" then
+        Thank(added)
+        MarkSeen(added)
+    end
     if Readable(updated) and type(updated) == "table" then
         local refreshed = {}
         for _, id in ipairs(updated) do refreshed[#refreshed + 1] = Refreshed(id) end
         Thank(refreshed)
+        MarkSeen(refreshed)
     end
+end
+
+-- buffs cast on you in a fight were secret then; once it ends they read plainly
+local function ThankLater(since)
+    if not db.enabled or not db.later then
+        wipe(seen)
+        return
+    end
+    if Ask(UnitAffectingCombat, "player") ~= false then
+        fightStart = math.min(fightStart or since, since)
+        return
+    end
+    local get = C_UnitAuras and C_UnitAuras.GetAuraDataByIndex
+    if not get then return end
+    local found = {}
+    for i = 1, 40 do
+        local ok, a = pcall(get, "player", i, "HELPFUL")
+        if not ok or a == nil then break end
+        if Readable(a) and type(a) == "table" then
+            local d = canaccess(a.duration) and tonumber(a.duration) or 0
+            local e = Expires(a)
+            local known = Readable(a.auraInstanceID) and seen[a.auraInstanceID]
+            if d > 0 and e - d >= since - 1 and not (known and math.abs(known - e) < 1) then
+                found[#found + 1] = a
+            end
+        end
+    end
+    wipe(seen)
+    Thank(found)
 end
 
 local function Prune()
@@ -248,13 +304,14 @@ local TOGGLES = {
     whisper = "Whisper a thank you line",
     emote = "/thank emote at them",
     group = "Also thank party and raid members",
+    later = "Thank after a fight: buffs the game hid during it",
 }
 
 local function Help()
     Say("thanks players who buff you, with a whisper or an emote")
     local function Line(cmd, text) print("  " .. Cmd(cmd) .. " - " .. text) end
     Line("/buffthanks on||off", "all of it (now " .. OnOff(db.enabled) .. ")")
-    for _, key in ipairs({ "whisper", "emote", "group" }) do
+    for _, key in ipairs({ "whisper", "emote", "group", "later" }) do
         Line("/buffthanks " .. key .. " on||off",
             TOGGLES[key] .. " (now " .. OnOff(db[key]) .. ")")
     end
@@ -305,9 +362,17 @@ end
 local f = CreateFrame("Frame")
 f:RegisterEvent("ADDON_LOADED")
 f:RegisterUnitEvent("UNIT_AURA", "player")
+f:RegisterEvent("PLAYER_REGEN_DISABLED")
+f:RegisterEvent("PLAYER_REGEN_ENABLED")
 f:SetScript("OnEvent", function(_, event, arg1, arg2)
     if event == "ADDON_LOADED" then
         if arg1 == ADDON then Init() end
+    elseif event == "PLAYER_REGEN_DISABLED" then
+        fightStart = fightStart or GetTime()
+    elseif event == "PLAYER_REGEN_ENABLED" then
+        local since = fightStart
+        fightStart = nil
+        if since and db then C_Timer.After(1, function() ThankLater(since) end) end
     elseif db then
         OnAura(arg2)
     end

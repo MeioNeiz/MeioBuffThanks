@@ -1,5 +1,11 @@
 # Meio Buff Thanks
 
+## 1.3.0
+
+- New, off until you turn it on: Thank after a fight. In a fight the game can hide who buffed
+  you; with this on, whoever cast the long buffs still on you gets their thank you once the
+  fight ends. `/buffthanks later on`, or the checkbox in Settings
+
 ## 1.2.4
 
 - Non-English clients: the thank-you now says the short buff name ("Fort", "Kings") instead of

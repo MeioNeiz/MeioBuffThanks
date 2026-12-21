@@ -26,11 +26,12 @@ filled in, the spell the way players type it (Fort, Int, Kings).
 - Your own lines for each of your characters, or one shared list
 - The /thank emote as well, or instead
 - Strangers too: no need to target them or see their nameplate
+- Thank after a fight (starts off): buffs the game hid in combat are thanked once it ends
 
 Settings: Esc > Options > AddOns > MeioBuffThanks, or `/buffthanks`. New extras start off.
 
 - `/buffthanks on|off`: switch it all on or off
-- `/buffthanks whisper on|off`, `emote on|off`, `group on|off`
+- `/buffthanks whisper on|off`, `emote on|off`, `group on|off`, `later on|off`
 - `/buffthanks messages`: edit your thank you lines (tick "Own lines" for this character only)
 - `/buffthanks test`: show a random line, filled in, in your chat (sends nothing)
 - `/buffthanks help`: list the commands

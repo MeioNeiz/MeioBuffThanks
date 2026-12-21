@@ -32,8 +32,7 @@ local function Register()
 
     Header("Thank players who buff you", "Long buffs another player casts on you: "
         .. "Fortitude, Mark of the Wild, Intellect, Kings... Not heals, shields or short buffs. "
-        .. "Only someone the game can name: in your group, targeted, under the mouse or with "
-        .. "a nameplate showing.")
+        .. "Strangers too.")
     Checkbox("enabled", "Thank buffers", "Switch everything on or off. "
         .. "/buffthanks on||off", true)
     Checkbox("whisper", "Whisper a line", "Whisper them a random line from your messages. "
@@ -43,6 +42,9 @@ local function Register()
     Checkbox("group", "Thank your group", "Off: only players outside your "
         .. "group, so a party buffing each other isn't flooded with whispers. "
         .. "/buffthanks group on||off", false)
+    Checkbox("later", "Thank after a fight", "In a fight the game hides who buffed you. "
+        .. "On: once the fight ends, whoever cast the long buffs still on you is thanked. "
+        .. "/buffthanks later on||off", false)
     Slider("minMinutes", "Buffs of at least", 5, 1, 30, 1, "Shorter buffs are ignored. "
         .. "5 minutes skips Battle Shout and short procs but keeps Blessings.")
     Slider("cooldown", "Thank again after", 15, 1, 60, 1, "A player who buffs you again "
